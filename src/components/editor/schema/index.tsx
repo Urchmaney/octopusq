@@ -2,6 +2,7 @@ import { BlockNoteSchema, createBlockSpecFromStronglyTypedTiptapNode, defaultBlo
 import { cementSpec, CementRulesSpec } from "./cement";
 import { DOMNode, NodeConfig, NodeViewRendererProps } from "@tiptap/core";
 import { DocumentEditor } from "../documentEditor";
+import type { DOMOutputSpec } from "prosemirror-model";
 
 const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
 const blockContents = ["paragraph", "audio", "codeBlock", "file", "bulletListItem", "heading", "checkListItem", "numberedListItem", "toggleListItem", "quote", "table", "video"] as const
@@ -29,7 +30,7 @@ export const schema = (docEditor: DocumentEditor) => BlockNoteSchema.create({
           if (result && result.dom) {
             (result.dom as HTMLElement).contentEditable = "false"
           }
-          return result
+          return result as DOMOutputSpec
         },
 
         addKeyboardShortcuts() { return {} },

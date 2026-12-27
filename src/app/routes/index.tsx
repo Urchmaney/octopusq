@@ -1,9 +1,17 @@
 import { createBrowserRouter } from "react-router";
+import { Loader2 } from "lucide-react";
 import { AuthLayout, Login, Register } from "../auth";
 // import { Workspace } from "../../components";
 import { Dashboard, Projects, WorkspaceLayout, EditorPage } from "../workspace";
 import { AddFileAndWorkspaceAction, AddNewFileDocumentAction, WorkspaceAction, loginAction, registerAction } from "./actions";
 import { favoritesLoader, ProjectLoader, WorkspaceLoader } from "./loaders";
+
+const RouteFallback = () => (
+  <div className="flex h-dvh items-center justify-center bg-slate-50 text-sm text-slate-500">
+    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+    Loading...
+  </div>
+);
 
 
 export default createBrowserRouter([
@@ -26,12 +34,12 @@ export default createBrowserRouter([
         Component: Dashboard,
         loader: favoritesLoader,
         action: AddFileAndWorkspaceAction,
-        hydrateFallbackElement: <>loading</>
+        hydrateFallbackElement: <RouteFallback />
       },
       {
         path: "projects/:id",
         Component: Projects,
-        hydrateFallbackElement: <>loading</>,
+        hydrateFallbackElement: <RouteFallback />,
         loader: ProjectLoader,
         action: AddNewFileDocumentAction
       },
@@ -40,12 +48,16 @@ export default createBrowserRouter([
         Component: Dashboard,
         loader: favoritesLoader,
         action: AddFileAndWorkspaceAction,
-        hydrateFallbackElement: <>loading</>,
+        hydrateFallbackElement: <RouteFallback />,
       },
       {
         path: "editor/:docId?",
         Component: EditorPage,
-        hydrateFallbackElement: <>loading</>
+        hydrateFallbackElement: <RouteFallback />
+      },
+      {
+        path: "actions",
+        action: WorkspaceAction
       }
     ]
   },
