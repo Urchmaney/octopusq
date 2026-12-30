@@ -82,8 +82,12 @@ export async function WorkspaceAction({ request }: ActionFunctionArgs) {
 export async function AddNewFileDocumentAction({ request }: ActionFunctionArgs) {
   try {
     const formData = await request.formData();
+    const fileName = (formData.get("file_name") as string | null)?.trim() || "";
+    if (!fileName) {
+      return { data: null, errors: ["Document name is required."] };
+    }
     const document = await firebaseDocumentAPI.createNewDoc(
-      formData.get("file_name") as string,
+      fileName,
       formData.get("question") as string,
       []
     );
@@ -99,7 +103,10 @@ export async function AddFileAndWorkspaceAction({ request }: ActionFunctionArgs)
     const formData = await request.formData();
     const workspaceName = formData.get("workspace_name") as string;
     const selectedWorkspaceId = formData.get("workspace_id") as string;
-    const fileName = formData.get("file_name") as string;
+    const fileName = (formData.get("file_name") as string | null)?.trim() || "";
+    if (!fileName) {
+      return { data: null, errors: ["Document name is required."] };
+    }
     let workspaceId: string = selectedWorkspaceId;
     if (selectedWorkspaceId === "__create_new__") {
       const newQuestion = await firebaseDocumentAPI.addQuestion(null, {

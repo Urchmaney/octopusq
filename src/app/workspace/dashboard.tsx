@@ -17,6 +17,7 @@ import type { TDocument } from "../../services/documentApi";
 import { useActiveDocument } from "../../contexts/activeDocumentContext";
 import { useFetcherSumbit, useWorkspaceContext } from "../../hooks";
 import { Input } from "../../components/input/Input";
+import { extractPreview } from "../../utils";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../../components/select";
 import {
   Dialog,
@@ -27,41 +28,6 @@ import {
 } from "../../components/dialog/Dialog";
 
 type DashboardUser = { fullName: string; email: string };
-
-function extractPreview(content: string): string {
-  if (!content) return "";
-  try {
-    const blocks = JSON.parse(content);
-    if (!Array.isArray(blocks)) return "";
-    const parts: string[] = [];
-
-    const visit = (block: unknown) => {
-      if (!block || typeof block !== "object") return;
-      const record = block as { content?: unknown; children?: unknown };
-      if (typeof record.content === "string") {
-        parts.push(record.content);
-      } else if (Array.isArray(record.content)) {
-        for (const inline of record.content) {
-          if (
-            inline &&
-            typeof inline === "object" &&
-            typeof (inline as { text?: unknown }).text === "string"
-          ) {
-            parts.push((inline as { text: string }).text);
-          }
-        }
-      }
-      if (Array.isArray(record.children)) {
-        record.children.forEach(visit);
-      }
-    };
-
-    blocks.forEach(visit);
-    return parts.join(" ").replace(/\s+/g, " ").trim();
-  } catch {
-    return "";
-  }
-}
 
 const getFirstName = (user?: DashboardUser) => {
   const source = user?.fullName?.trim() || user?.email?.split("@")[0] || "there";
@@ -217,7 +183,7 @@ export function Dashboard() {
             </button>
             <button
               type="submit"
-              disabled={busy}
+              disabled={busy || !fileName.trim()}
               className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a4b53] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#15393f] disabled:cursor-not-allowed disabled:opacity-60"
             >
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}

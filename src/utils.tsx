@@ -30,6 +30,41 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
+export function extractPreview(content: string): string {
+  if (!content) return "";
+  try {
+    const blocks = JSON.parse(content);
+    if (!Array.isArray(blocks)) return "";
+    const parts: string[] = [];
+
+    const visit = (block: unknown) => {
+      if (!block || typeof block !== "object") return;
+      const record = block as { content?: unknown; children?: unknown };
+      if (typeof record.content === "string") {
+        parts.push(record.content);
+      } else if (Array.isArray(record.content)) {
+        for (const inline of record.content) {
+          if (
+            inline &&
+            typeof inline === "object" &&
+            typeof (inline as { text?: unknown }).text === "string"
+          ) {
+            parts.push((inline as { text: string }).text);
+          }
+        }
+      }
+      if (Array.isArray(record.children)) {
+        record.children.forEach(visit);
+      }
+    };
+
+    blocks.forEach(visit);
+    return parts.join(" ").replace(/\s+/g, " ").trim();
+  } catch {
+    return "";
+  }
+}
+
 export function debounce(fn: Function, delay: number) {
   let timeoutId: ReturnType<typeof setTimeout>;
   return (...args: any) => {
