@@ -4,12 +4,11 @@ import { Menu } from "@mantine/core";
 import { Node } from "@tiptap/core";
 import { Plugin, PluginKey } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
-import { MdAdd, MdArrowDropDown, MdCancel, MdChevronRight, MdFilePresent } from "react-icons/md";
 import { Question, TDocument } from "../../../services/documentApi";
-import { Input, SecondaryButton } from "../../../components";
-import { FormEventHandler, useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { Link, useNavigate } from "react-router";
+import { FormEventHandler, useEffect, useRef, useState, type FormEvent } from "react";
+import { createRoot } from "react-dom/client";
+import { ArrowUpRight, Check, ChevronDown, ChevronRight, FileText, Loader2, MessageCircleQuestion, Plus, X } from "lucide-react";
+import { useNavigate } from "react-router";
 import { DocumentEditor } from "../documentEditor";
 
 // import "./styles.css";
@@ -87,7 +86,8 @@ export const cementSpec = (docEditor: DocumentEditor) => createReactBlockSpec(
         const document = fwdDocs.find(x => x.id === documentId);
         if (!document) return;
 
-        await docEditor.documentApi.setQuestionActiveDocument(props.block.props.questionId, document)
+        await docEditor.documentApi.setQuestionActiveDocument(props.block.props.questionId, document);
+        setQuestion((current) => current ? { ...current, activeFwdDocumentId: document.id } : current);
       }
 
       const createNewFwdDoc: FormEventHandler<HTMLFormElement> = async (event) => {
@@ -96,13 +96,15 @@ export const cementSpec = (docEditor: DocumentEditor) => createReactBlockSpec(
           setCreatingDoc(true);
           const form = event.target as HTMLFormElement;
           const formData = new FormData(form);
+          const name = formData.get("docName")?.toString().trim() || "Untitled";
           const currentDoc = await docEditor.document;
           const doc = await docEditor.documentApi.createNewDoc(
-            formData.get("docName")?.toString() || "Untitled",
+            name,
             props.block.props.questionId,
             (currentDoc)?.parentQuestionIds || []
           );
           setFwdDocs([doc, ...fwdDocs]);
+          setFetchedDocs(true);
           if (!question?.activeFwdDocumentId) {
             await docEditor.documentApi.setQuestionActiveDocument(props.block.props.questionId, doc);
             setQuestion(question => ({...question!, activeFwdDocumentId: doc.id }))
@@ -114,62 +116,148 @@ export const cementSpec = (docEditor: DocumentEditor) => createReactBlockSpec(
           setCreatingDoc(false);
         }
       }
+
+      const questionText = props.block.props.question || "Untitled question";
+
       return (
-        <div className={"cement relative py-2"}>
+        <div className={"cement relative py-1"}>
           <div>
             {
               props.block.props.show ?
-                <div className="flex items-center gap-2 z-20">
+                <div className="flex items-center gap-1.5 z-20">
                   <Menu withinPortal={false} onOpen={fetchFwdDocs}>
                     <Menu.Target>
-                      <div className={"border border-gray-400 inline-block px-4 text-[13px] rounded-b-2xl rounded-t-md cursor-pointer"} contentEditable={false}>
-                        <p className="flex items-center gap-5">{props.block.props.question} <MdArrowDropDown className="text-lg" /></p>
-                      </div>
+                      <button
+                        type="button"
+                        contentEditable={false}
+                        title={questionText}
+                        className="group inline-flex max-w-full items-center gap-2 rounded-xl border border-[#1a4b53]/15 bg-[#1a4b53]/5 px-3 py-1.5 text-left text-[13px] font-semibold text-[#1a4b53] transition-colors hover:border-[#1a4b53]/30 hover:bg-[#1a4b53]/10"
+                      >
+                        <MessageCircleQuestion className="h-4 w-4 shrink-0" />
+                        <span className="truncate">{questionText}</span>
+                        <ChevronDown className="h-4 w-4 shrink-0 text-[#1a4b53]/60" />
+                      </button>
                     </Menu.Target>
-                    <Menu.Dropdown className="w-full">
-                      <Menu.Label className="">
-                        <form className="flex justify-center items-center gap-1" onSubmit={createNewFwdDoc}>
-                          <Input name="docName" placeholder="Document Name" className="py-4 h-8 focus-visible:ring-offset-0 focus-visible:ring-0"></Input><SecondaryButton className="w-5 h-4 py-4">
-                            {creatingDoc ? <Loader2 /> : <MdAdd />}
-                          </SecondaryButton>
-                        </form>
-                      </Menu.Label>
-                      <Menu.Divider />
-                      {
-                        fetchedDocs ? fwdDocs.map((doc) => (
-                          <Menu.Item
-                            key={doc.id}
-                            component="div"
-                            leftSection={<MdFilePresent />}
-                            closeMenuOnClick={false}
-                          >
-                            <div className="flex justify-between">
-                              <div className="flex gap-1 items-center">
-                                {doc.name}
-                              </div>
+                    <Menu.Dropdown
+                      style={{
+                        width: 340,
+                        maxWidth: "calc(100vw - 2rem)",
+                        padding: 0,
+                        borderRadius: 16,
+                        border: "1px solid #e2e8f0",
+                        boxShadow: "0 20px 45px rgba(15, 23, 42, 0.12)",
+                        overflow: "hidden",
+                        background: "white",
+                      }}
+                    >
+                      <div className="border-b border-slate-100 bg-slate-50/80 px-3 py-2">
+                        <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                          <FileText className="h-3.5 w-3.5" />
+                          Question documents
+                        </div>
+                      </div>
 
-                              <div className="flex gap-2">
-                                {
-                                  question?.activeFwdDocumentId !== doc.id &&
-                                  <Link to="" onClick={() => activateDocument(doc.id)} className="cursor-pointer text-green-300">Activate</Link>
-                                }
+                      <form className="flex items-center gap-2 border-b border-slate-100 px-3 py-2.5" onSubmit={createNewFwdDoc}>
+                        <input
+                          name="docName"
+                          placeholder="New document name"
+                          required
+                          className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1a4b53] focus:outline-none focus:ring-2 focus:ring-[#1a4b53]/15"
+                        />
+                        <button
+                          type="submit"
+                          disabled={creatingDoc}
+                          title="Create document"
+                          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1a4b53] text-white transition-colors hover:bg-[#15393f] disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          {creatingDoc ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                        </button>
+                      </form>
 
-                                <Link to="" onClick={() => openDocument(doc.id)} className="cursor-pointer">Open</Link>
+                      <div className="max-h-64 overflow-y-auto p-1.5">
+                        {
+                          fetchedDocs ? (
+                            fwdDocs.length === 0 ? (
+                              <div className="px-3 py-6 text-center">
+                                <p className="text-sm font-medium text-slate-700">No documents yet</p>
+                                <p className="mt-1 text-xs text-slate-400">Create one above to start working on this question.</p>
                               </div>
+                            ) : (
+                              fwdDocs.map((doc) => {
+                                const isActive = question?.activeFwdDocumentId === doc.id;
+                                return (
+                                  <div
+                                    key={doc.id}
+                                    className="group flex items-center gap-2 rounded-xl px-2 py-2 transition-colors hover:bg-slate-50"
+                                  >
+                                    <div className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${isActive ? "bg-[#1a4b53] text-white" : "bg-[#1a4b53]/5 text-[#1a4b53]"}`}>
+                                      <FileText className="h-4 w-4" />
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                      <div className="truncate text-sm font-medium text-slate-800" title={doc.name}>
+                                        {doc.name}
+                                      </div>
+                                      {isActive && (
+                                        <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1a4b53]">
+                                          <Check className="h-3 w-3" />
+                                          Active
+                                        </span>
+                                      )}
+                                    </div>
+                                    <div className="flex shrink-0 items-center gap-1">
+                                      {!isActive && (
+                                        <button
+                                          type="button"
+                                          onClick={() => activateDocument(doc.id)}
+                                          title="Set as active document"
+                                          className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition-colors hover:bg-emerald-50 hover:text-emerald-700"
+                                        >
+                                          Activate
+                                        </button>
+                                      )}
+                                      <button
+                                        type="button"
+                                        onClick={() => openDocument(doc.id)}
+                                        title="Open document"
+                                        className="inline-flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-800"
+                                      >
+                                        <ArrowUpRight className="h-4 w-4" />
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              })
+                            )
+                          ) : (
+                            <div className="flex justify-center py-6">
+                              <Loader2 className="h-6 w-6 animate-spin text-slate-300" />
                             </div>
-                          </Menu.Item>
-                        )
-                        ) :
-                          <div className="flex justify-center">
-                            <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
-                          </div>
-                      }
+                          )
+                        }
+                      </div>
                     </Menu.Dropdown>
                   </Menu>
 
-                  <MdCancel className="cursor-pointer" onClick={toggleCement} />
+                  <button
+                    type="button"
+                    onClick={toggleCement}
+                    title="Hide question"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
                 </div>
-                : <button className="cursor-pointer" onClick={toggleCement}><MdChevronRight /></button>
+                :
+                <button
+                  type="button"
+                  onClick={toggleCement}
+                  title={questionText}
+                  className="group inline-flex max-w-full items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-left text-[13px] font-medium text-slate-500 transition-colors hover:border-[#1a4b53]/25 hover:bg-[#1a4b53]/5 hover:text-[#1a4b53]"
+                >
+                  <ChevronRight className="h-4 w-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  <MessageCircleQuestion className="h-4 w-4 shrink-0" />
+                  <span className="truncate">{questionText}</span>
+                </button>
             }
           </div>
           {/* 
@@ -182,6 +270,84 @@ export const cementSpec = (docEditor: DocumentEditor) => createReactBlockSpec(
     },
   },
 );
+
+function NewQuestionPrompt({
+  onSubmit,
+  onCancel,
+}: {
+  onSubmit: (content: string) => Promise<void>;
+  onCancel: () => void;
+}) {
+  const [value, setValue] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    inputRef.current?.focus();
+  }, []);
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const content = value.trim();
+    if (!content || submitting) return;
+    setSubmitting(true);
+    setError(null);
+    try {
+      await onSubmit(content);
+    } catch (err) {
+      console.error("error creating question", err);
+      setError("Could not create the question. Please try again.");
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="my-2 w-full max-w-xl" contentEditable={false}>
+      <form
+        onSubmit={handleSubmit}
+        className="rounded-2xl border border-[#1a4b53]/15 bg-white p-3 shadow-lg shadow-slate-900/5"
+      >
+        <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#1a4b53]">
+          <MessageCircleQuestion className="h-4 w-4" />
+          New question
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            ref={inputRef}
+            value={value}
+            onChange={(event) => setValue(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                onCancel();
+              }
+            }}
+            placeholder="What do you want to find out?"
+            className="h-10 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#1a4b53] focus:outline-none focus:ring-2 focus:ring-[#1a4b53]/15"
+          />
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={submitting}
+            className="h-10 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!value.trim() || submitting}
+            className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#1a4b53] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#15393f] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            Add
+          </button>
+        </div>
+        {error && <p className="mt-2 text-xs text-rose-600">{error}</p>}
+      </form>
+    </div>
+  );
+}
 
 
 declare module '@tiptap/core' {
@@ -220,64 +386,60 @@ const specklePlugin: (docEditor: DocumentEditor) => Plugin<DecorationSet> = (doc
 
         if (documentId === "end") return DecorationSet.create(newState.doc, []);
 
+        let root: ReturnType<typeof createRoot> | undefined;
 
         return DecorationSet.create(newState.doc, [
           Decoration.widget(tr.selection.anchor, (view, getPos) => {
-            const div = document.createElement("div");
-            const form = document.createElement("form");
+            const container = document.createElement("div");
+            root = createRoot(container);
 
-            const input = document.createElement("input");
-            const documentInput = document.createElement("input");
-            const button = document.createElement("button");
-            div.appendChild(documentInput);
-            div.appendChild(input)
-            div.appendChild(button);
-            form.appendChild(div);
-            documentInput.setAttribute('type', 'hidden');
-            documentInput.value = documentId;
-            button.textContent = "submit"
-            button.type = "submit";
-            input.name = "questionInput"
-            input.type = "text";
-            input.placeholder = "question";
-            input.className = "question-input";
-            input.style.padding = "4px";
-            input.style.margin = "0 4px";
-            input.style.border = "1px solid #ccc";
-            input.style.borderRadius = "4px";
+            const cancel = () => {
+              const tr = view.state.tr;
+              tr.setMeta(createCementKey, "end");
+              view.dispatch(tr);
+            };
 
-            form.addEventListener("submit", (event: SubmitEvent) => {
-              event.preventDefault();
-              button.textContent = "submitting..."
-              docEditor.documentApi.addQuestion(documentInput.value, {
-                content: input.value,
+            const submitQuestion = async (content: string) => {
+              const x = await docEditor.documentApi.addQuestion(documentId, {
+                content,
                 activeFwdDocumentId: "",
                 activeFwdDocumentResultId: "",
-                documentId: documentInput.value
-              }).then(x => {
-                if (!x) return;
+                documentId
+              });
+              if (!x) throw new Error("Question was not created");
 
-                const blockInfo = getBlockInfo(getNearestBlockPos(view.state.doc, getPos()!));
+              const pos = getPos();
+              if (pos === undefined) return;
 
-                const block = nodeToBlock(blockInfo.bnBlock.node, view.state.doc.type.schema);
-                tr.setMeta(createCementKey, "end");
-                removeAndInsertBlocks(tr, [block.id], [
-                  {
-                    type: "cement",
-                    props: {
-                      "questionId": x.id,
-                      "show": true,
-                      "question": x.content
-                    } as any
-                  }
-                ]);
-                view.dispatch(tr)
-              }).catch((err: any) => console.log("error creating question", err))
-            })
-            return form;
+              const blockInfo = getBlockInfo(getNearestBlockPos(view.state.doc, pos));
+              const block = nodeToBlock(blockInfo.bnBlock.node, view.state.doc.type.schema);
+              const tr = view.state.tr;
+              tr.setMeta(createCementKey, "end");
+              removeAndInsertBlocks(tr, [block.id], [
+                {
+                  type: "cement",
+                  props: {
+                    "questionId": x.id,
+                    "show": true,
+                    "question": x.content
+                  } as any
+                }
+              ]);
+              view.dispatch(tr);
+            };
+
+            root.render(<NewQuestionPrompt onSubmit={submitQuestion} onCancel={cancel} />);
+            return container;
           },
             {
               side: 0,
+              destroy() {
+                // Delay unmounting so React finishes handling the event that
+                // triggered the widget removal before tearing down the root.
+                const mountedRoot = root;
+                root = undefined;
+                if (mountedRoot) queueMicrotask(() => mountedRoot.unmount());
+              },
               stopEvent(_) {
                 return true;
               },

@@ -1,12 +1,12 @@
 import { BlockNoteEditor } from "@blocknote/core";
 import { createCementKey } from "../schema/cement";
-import { Link } from "lucide-react";
+import { MessageCircleQuestion } from "lucide-react";
 
 export const insertCementItem =
   (editor: BlockNoteEditor,
     documentId: string
   ) => ({
-    title: "Cement",
+    title: "Question",
     onItemClick: () => {
       return editor.transact((tr) => {
         tr.setMeta(createCementKey, documentId);
@@ -14,7 +14,7 @@ export const insertCementItem =
     },
     group: "Question",
     key: "cement_01",
-    aliases: [],
-    icon: <Link size={18} />,
-    subtext: "Insert a block with for cement.",
+    aliases: ["cement", "question"],
+    icon: <MessageCircleQuestion size={18} />,
+    subtext: "Insert a question linked to documents.",
   });
