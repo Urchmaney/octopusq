@@ -2,7 +2,7 @@ import { BlockNoteEditor, filterSuggestionItems } from "@blocknote/core";
 import { BlockNoteView } from "@blocknote/mantine";
 import { DefaultReactSuggestionItem, getDefaultReactSlashMenuItems, SuggestionMenuController } from "@blocknote/react";
 import { insertCementItem } from "./commands";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { DocumentEditor } from "./documentEditor";
 import { Card, CardContent, CardHeader, CardTitle } from "../card/Card";
 import { CircleChevronLeft, CircleChevronRight, Loader2, Star } from "lucide-react";
@@ -32,6 +32,14 @@ export function Editor({ docId } : { docId?: string }) {
     return new DocumentEditor([], "", "")
   }, []);
 
+  const handleDocumentChange = useCallback((editor: BlockNoteEditor) => {
+    docEditor.handleDocumentChange(editor.document as any);
+  }, [docEditor]);
+
+  const handleResultChange = useCallback((editor: BlockNoteEditor) => {
+    docEditor.handleResultChange(editor.document as any);
+  }, [docEditor]);
+
   useEffect(() => {
     if (docId) setActiveDocument(docId);
     return () => { 
@@ -40,18 +48,31 @@ export function Editor({ docId } : { docId?: string }) {
   }, [docId])
 
   useEffect(() => {
-    if (documentId) {
-      docEditor.changeDocument(documentId);
-      if (!docEditor.document) return;
-      (docEditor.document as Promise<TDocument>).then(x => {
-        setActiveDocumentName(x.name);
-        setPath(x.parentQuestionIds || []);
-        return docEditor.isDocumentInFavorite(x.id);
-      }).then(x => setIsFavorite(x));
-    }
-    return () => { 
+    return () => {
+      void docEditor.flushPendingUpdates();
+    };
+  }, [docEditor]);
+
+  useEffect(() => {
+    if (!documentId) return;
+    let cancelled = false;
+
+    const loadActiveDocument = async () => {
+      await docEditor.changeDocument(documentId);
+      if (cancelled) return;
+      const doc = await docEditor.document;
+      if (!doc || cancelled) return;
+      setActiveDocumentName(doc.name);
+      setPath(doc.parentQuestionIds || []);
+      const favorite = await docEditor.isDocumentInFavorite(doc.id);
+      if (!cancelled) setIsFavorite(favorite);
+    };
+
+    void loadActiveDocument();
+    return () => {
+      cancelled = true;
       setActiveDocumentName("");
-     };
+    };
   }, [documentId])
 
   if (!docEditor.blocknoteEditor) {
@@ -103,7 +124,7 @@ export function Editor({ docId } : { docId?: string }) {
       </div>
       <Path compact eventIds={path} getEventName={getQuestionName} onClickEvent={openQuestionDocument} />
       <div className="bg-white grow relative overflow-x-hidden">
-        {docEditor.blocknoteEditor && <BlockNoteView editor={docEditor.blocknoteEditor} slashMenu={false}>
+        {docEditor.blocknoteEditor && <BlockNoteView editor={docEditor.blocknoteEditor} slashMenu={false} onChange={handleDocumentChange}>
           <SuggestionMenuController
             triggerCharacter={"/"}
             // Replaces the default Slash Menu items with our custom ones.
@@ -129,7 +150,7 @@ export function Editor({ docId } : { docId?: string }) {
           <div>
 
           </div>
-          {docEditor.resultEditor && <BlockNoteView editor={docEditor.resultEditor} slashMenu={false}>
+          {docEditor.resultEditor && <BlockNoteView editor={docEditor.resultEditor} slashMenu={false} onChange={handleResultChange}>
             <SuggestionMenuController
               triggerCharacter={"/"}
               // Replaces the default Slash Menu items with our custom ones.
